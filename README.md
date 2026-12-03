@@ -6,7 +6,7 @@
 
 [打开 AI 答疑助手](https://ai-tutor.91786767.xyz)
 
-注册后打开顶栏的「模型设置」，选择模型提供方，填入模型名称和自己的 API Key。无密钥时仍可管理课程、任务和复习卡片，也可试用预设答疑。
+使用邮箱验证码登录，首次验证会创建账号。登录后打开顶栏的「模型设置」，选择模型提供方，填入模型名称和自己的 API Key。无密钥时仍可管理课程、任务和复习卡片，也可试用预设答疑。
 
 云端版沿用原前端和六个答疑模块。课程、计划、会话和复习记录按账号保存，可跨设备继续学习。API Key 使用 AES-GCM 加密保存，设置页面只显示配置状态，支持替换和删除。答疑时，问题、所需上下文和上传图片会发送给所选提供方，由该提供方按你的账户计费。
 
@@ -14,30 +14,32 @@
 
 ### 在自己的 Cloudflare 账号部署
 
-安装 Node.js 22 或更新版本。在仓库根目录登录 Wrangler，再创建 D1 数据库。
+需要 Node.js 22 或更新版本、Cloudflare 账号以及 Resend 已验证的发信域名。
 
 ```sh
 npm ci
 npx wrangler login
-npx wrangler d1 create ai-tutor-cloudflare-accounts
+npx wrangler d1 create ai-tutor-accounts
 ```
 
-把创建结果中的 D1 ID 写入 `wrangler.jsonc` 的 `d1_databases[0].database_id`。将 `routes` 中的域名替换为你在 Cloudflare 上管理的域名。如果使用 Wrangler 提供的 `workers.dev` 地址，可以删除这一项。
+把 `wrangler.jsonc` 复制为 `wrangler.production.jsonc`。在复制的文件中填入实际的 D1 数据库 ID 和 `vars.MAIL_FROM` 发信地址。若有自己的 Cloudflare 域名，可在同一文件添加 `routes` 绑定。生产配置由该文件管理，公开仓库只跟踪配置模板。
 
 ```sh
-npx wrangler d1 migrations apply ACCOUNTS --remote
+npx wrangler d1 migrations apply ACCOUNTS --config wrangler.production.jsonc --remote
 npm run build
 ```
 
-为正式环境生成两个彼此独立的 32 字节十六进制随机值。可以运行两次 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`。将两个值写入仓库外的临时 JSON 文件，字段名为 `MODEL_ENCRYPTION_KEY` 和 `PASSWORD_PEPPER`，然后首次部署。
+首次部署通过 Cloudflare Secrets 配置 `RESEND_API_KEY`、`OTP_PEPPER` 和 `MODEL_ENCRYPTION_KEY`。为后两个字段各生成一个独立的 32 字节十六进制随机值。将三个值写入仓库外的临时 JSON 文件，字段名对应 Secret 名称。
 
 ```sh
-npx wrangler deploy --secrets-file /path/to/worker-secrets.json
+npx wrangler deploy --config wrangler.production.jsonc --secrets-file /path/to/worker-secrets.json
 ```
 
-用密码管理器保存这两个 Secret，并清理临时文件。后续用 `npm run deploy` 更新站点，Worker 会沿用已设置的 Secret。更换加密 Secret 需要重新加密已有模型密钥，更换密码 Secret 会使现有账号密码无法验证。登录采用用户名和密码，目前没有自助找回密码功能。
+部署后清理临时文件，并在密码管理器中保存密钥。后续发布可运行 `npm run deploy -- --config wrangler.production.jsonc`。账号和登录会话保存在 D1。独立的 SQLite Durable Object 负责发信和验证码校验，每个账号的学习数据和加密模型密钥保存在各自的 Durable Object。
 
-本地调试时，在已被 Git 忽略的 `.dev.vars` 中为这两个字段设置独立的测试 Secret，运行 `npx wrangler d1 migrations apply ACCOUNTS --local` 和 `npm run dev`。账号及登录会话保存在 D1，每个账号的学习数据和加密密钥保存在各自的 SQLite Durable Object。
+验证码有效期为 10 分钟。每个验证码最多尝试 5 次，同一邮箱至少间隔 60 秒才能重发。每个邮箱每天最多 5 封，全站每天最多 30 封，按北京时间零点重置。
+
+本地调试可运行 `npx wrangler d1 migrations apply ACCOUNTS --local` 和 `npm run dev`。本地密钥放在已被 Git 忽略的 `.dev.vars`。需要实测发信时，在本地设置发信地址和 Resend 测试凭据。
 
 ## 原项目本地版
 

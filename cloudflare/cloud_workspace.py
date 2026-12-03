@@ -104,7 +104,7 @@ def worker_transport(url, payload, headers, timeout):
         raise LLMError("连接模型提供方失败或超时") from exc
 
 
-class Workspace(DurableObject):
+class AccountWorkspace(DurableObject):
     def __init__(self, ctx, env):
         super().__init__(ctx, env)
         self.db = DurableStorage(ctx.storage.sql)

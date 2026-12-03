@@ -66,3 +66,6 @@ node_modules/
 data/reports/
 data/selftest-question.png
 data/smoke-question.png
+
+# Production config is tracked only in the private deployment repository.
+/wrangler.production.jsonc

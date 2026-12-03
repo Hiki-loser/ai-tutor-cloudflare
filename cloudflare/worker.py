@@ -3,17 +3,17 @@
 import time
 from urllib.parse import urlsplit
 
+from pyodide.ffi import to_js
 from workers import Response, WorkerEntrypoint
 
 from cloud_auth import (
-    HttpError, authenticate, check_limit, lookup_session, read_token, response,
-    session_cookie, token_hash,
+    HttpError, LoginService, check_limit, lookup_session, read_token, response,
 )
-from cloud_workspace import Workspace  # Exported as a Durable Object class.
+from cloud_workspace import AccountWorkspace  # Exported as a Durable Object class.
 
 ASSETS = {"style.css", "cloud.css", "app.js", "cloud.js", "signin.js", "workspace.js", "md.js"}
 MODEL_ROUTES = {"/api/ask", "/api/ablate", "/api/risk"}
-AUTH_ROUTES = {"/api/auth/login", "/api/auth/register"}
+AUTH_ROUTES = {"/api/auth/request-code", "/api/auth/verify-code", "/api/auth/logout"}
 
 
 class Default(WorkerEntrypoint):
@@ -57,20 +57,13 @@ class Default(WorkerEntrypoint):
             raise HttpError("请从本站页面提交请求", 403)
 
         if path in AUTH_ROUTES and method == "POST":
-            return await authenticate(request, self.env, path, secure)
+            return await self.env.LOGIN.getByName("login").fetch(request.js_object)
 
         token = read_token(request, secure)
         account = await lookup_session(self.env.ACCOUNTS, token)
         expected = request.js_object.headers.get("X-AI-Tutor-Account")
         if expected and (not account or expected != account["id"]):
             return response({"error": "登录账号已更换，请刷新页面"}, 409, headers={"X-AI-Tutor-Reload": "1"})
-        if path == "/api/auth/logout" and method == "POST":
-            if token:
-                await self.env.ACCOUNTS.prepare(
-                    "DELETE FROM account_sessions WHERE token_hash = ?"
-                ).bind(token_hash(token)).run()
-            return response({"ok": True}, headers={"Set-Cookie": session_cookie(secure)})
-
         if not account:
             raise HttpError("请先登录", 401)
         if path == "/api/account" and method == "GET":
@@ -82,6 +75,8 @@ class Default(WorkerEntrypoint):
         return await workspace.fetch(request.js_object)
 
     async def scheduled(self, controller, env, ctx):
-        await env.ACCOUNTS.prepare(
-            "DELETE FROM account_sessions WHERE expires_at <= ?"
-        ).bind(int(time.time())).run()
+        now = int(time.time())
+        await env.ACCOUNTS.batch(to_js([
+            env.ACCOUNTS.prepare("DELETE FROM account_sessions WHERE expires_at <= ?").bind(now),
+            env.ACCOUNTS.prepare("DELETE FROM otp_deliveries WHERE created_at <= ?").bind(now - 2 * 86_400),
+        ]))

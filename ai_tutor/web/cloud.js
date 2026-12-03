@@ -102,7 +102,7 @@ window.CloudAccount = (() => {
       '<button type="button" id="cloudOpenModels">模型设置</button>' +
       '<button type="button" id="cloudLogout">退出</button>' +
       '<span id="cloudAccountStatus" class="hint" role="status"></span>');
-    $("#cloudAccountStatus").textContent = account.username;
+    $("#cloudAccountStatus").textContent = account.email;
 
     document.body.insertAdjacentHTML("beforeend", `
       <dialog id="cloudModelDialog" aria-labelledby="cloudModelTitle">

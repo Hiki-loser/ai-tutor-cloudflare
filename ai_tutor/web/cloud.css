@@ -5,9 +5,10 @@
 .cloud-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .cloud-controls button { padding: 6px 12px; }
 .cloud-controls .status { white-space: normal; }
+#cloudAccountStatus { overflow-wrap: anywhere; }
 .cloud-feedback { min-height: 1.25em; margin: 10px 0 0; color: var(--danger); }
 #cloudModelFeedback[data-ok] { color: var(--accent); }
-.cloud-signin input[type=password],
+.cloud-signin input[type=email],
 #cloudModelDialog input[type=password] {
   width: 100%;
   padding: 9px 11px;
@@ -17,7 +18,7 @@
   color: var(--text);
   font: inherit;
 }
-.cloud-signin input[type=password]:focus,
+.cloud-signin input[type=email]:focus,
 #cloudModelDialog input[type=password]:focus { border-color: var(--accent); }
 #cloudModelDialog input + .hintline { margin-top: 8px; }
 
