@@ -2,6 +2,45 @@
 
 > 把每一次答疑，变成下一次会做。
 
+## Cloudflare 云端版
+
+[打开 AI 答疑助手](https://ai-tutor-cloudflare.3273128061.workers.dev)
+
+注册后打开顶栏的「模型设置」，选择模型提供方，填入模型名称和自己的 API Key。无密钥时仍可管理课程、任务和复习卡片，也可试用预设答疑。
+
+云端版沿用原前端和六个答疑模块。课程、计划、会话和复习记录按账号保存，可跨设备继续学习。API Key 使用 AES-GCM 加密保存，设置页面只显示配置状态，支持替换和删除。答疑时，问题、所需上下文和上传图片会发送给所选提供方，由该提供方按你的账户计费。
+
+目前支持 DeepSeek、OpenAI、Anthropic、通义千问、智谱、月之暗面和硅基流动。视觉模型最多接收 2 张图片，单张不超过 1 MiB。云端风险实证使用离线演示模型。原项目的本地运行与 CLI 用法见下文。
+
+### 在自己的 Cloudflare 账号部署
+
+安装 Node.js 22 或更新版本。在仓库根目录登录 Wrangler，再创建 D1 数据库。
+
+```sh
+npm ci
+npx wrangler login
+npx wrangler d1 create ai-tutor-cloudflare-accounts
+```
+
+把创建结果中的 D1 ID 写入 `wrangler.jsonc` 的 `d1_databases[0].database_id`。
+
+```sh
+npx wrangler d1 migrations apply ACCOUNTS --remote
+npm run build
+```
+
+为正式环境生成两个彼此独立的 32 字节十六进制随机值。可以运行两次 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`。将两个值写入仓库外的临时 JSON 文件，字段名为 `MODEL_ENCRYPTION_KEY` 和 `PASSWORD_PEPPER`，然后首次部署。
+
+```sh
+npx wrangler deploy --secrets-file /path/to/worker-secrets.json
+```
+
+用密码管理器保存这两个 Secret，并清理临时文件。后续用 `npm run deploy` 更新站点，Worker 会沿用已设置的 Secret。更换加密 Secret 需要重新加密已有模型密钥，更换密码 Secret 会使现有账号密码无法验证。登录采用用户名和密码，目前没有自助找回密码功能。
+
+本地调试时，在已被 Git 忽略的 `.dev.vars` 中为这两个字段设置独立的测试 Secret，运行 `npx wrangler d1 migrations apply ACCOUNTS --local` 和 `npm run dev`。账号及登录会话保存在 D1，每个账号的学习数据和加密密钥保存在各自的 SQLite Durable Object。
+
+## 原项目本地版
+
 一个面向大学生期末复习的**个人本地学习工作区**。从考试目标到今天的任务，从答疑到错因记录，
 再到下次闭卷回忆，让复习有计划、学习有记录。Python 3.10+，运行时零第三方依赖。
 
@@ -21,7 +60,7 @@
 
 **没有 API Key 时，答疑只是预设演示，不能可靠回答任意新题或识别图片。**
 课程管理、任务排程、手工笔记与复习提醒可完整离线使用；接入真实模型后，问题、上下文与图片会发送到对应服务。
-本应用默认只监听本机，适合个人学习；尚不提供公网多用户登录、云同步或客观掌握度评估。
+本地版默认监听本机，面向个人学习。
 
 ### 第一次使用
 

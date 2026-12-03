@@ -290,6 +290,7 @@ class LLMProvider:
         self.timeout = timeout
         self.extra = dict(extra or {})
         self.supports_vision = supports_vision
+        self.transport = None
 
     # ---------------------------------------------------------------- 能力
     def available(self) -> bool:
@@ -321,6 +322,8 @@ class LLMProvider:
 
     # ---------------------------------------------------------------- HTTP
     def _post(self, url: str, payload: Dict[str, Any], headers: Dict[str, str]) -> Dict[str, Any]:
+        if self.transport is not None:
+            return self.transport(url, payload, headers, self.timeout)
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(url, data=body, method="POST")
         req.add_header("Content-Type", "application/json")

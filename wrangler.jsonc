@@ -1,0 +1,26 @@
+{
+  "name": "ai-tutor-cloudflare",
+  "main": ".worker-build/worker.py",
+  "compatibility_date": "2026-10-10",
+  "compatibility_flags": ["python_workers", "disable_python_external_sdk"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "ai_tutor/web",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "d1_databases": [{
+    "binding": "ACCOUNTS",
+    "database_name": "ai-tutor-cloudflare-accounts",
+    "database_id": "7192d9f9-d616-4602-b087-b807e669fee8"
+  }],
+  "durable_objects": {"bindings": [{"name": "WORKSPACES", "class_name": "Workspace"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["Workspace"]}],
+  "ratelimits": [
+    {"name": "AUTH_LIMIT", "namespace_id": "2364170191", "simple": {"limit": 10, "period": 60}},
+    {"name": "MODEL_LIMIT", "namespace_id": "2364170192", "simple": {"limit": 12, "period": 60}}
+  ],
+  "triggers": {"crons": ["17 4 * * *"]}
+}

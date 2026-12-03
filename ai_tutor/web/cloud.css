@@ -1,0 +1,24 @@
+.cloud-signin { width: min(100%, 520px); padding-top: clamp(32px, 9vh, 96px); }
+.cloud-signin .panel { padding: clamp(20px, 6vw, 36px); }
+.cloud-signin h2 { font-size: 24px; }
+.cloud-signin .actions { margin-top: 16px; }
+.cloud-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cloud-controls button { padding: 6px 12px; }
+.cloud-controls .status { white-space: normal; }
+.cloud-feedback { min-height: 1.25em; margin: 10px 0 0; color: var(--danger); }
+#cloudModelFeedback[data-ok] { color: var(--accent); }
+.cloud-signin input[type=password],
+#cloudModelDialog input[type=password] {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.cloud-signin input[type=password]:focus,
+#cloudModelDialog input[type=password]:focus { border-color: var(--accent); }
+#cloudModelDialog input + .hintline { margin-top: 8px; }
+
+.cloud-model-fields { border: 0; margin: 0; padding: 0; min-width: 0; }

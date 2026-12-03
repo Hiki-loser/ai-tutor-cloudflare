@@ -20,9 +20,10 @@
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const storageKey = (key) => "ai-tutor:" + (window.CloudAccount?.storagePrefix() || "") + key;
   const local = {
-    get(key) { try { return localStorage.getItem("ai-tutor:" + key); } catch { return null; } },
-    set(key, value) { try { if (value) localStorage.setItem("ai-tutor:" + key, value); else localStorage.removeItem("ai-tutor:" + key); } catch { /* Storage may be disabled. Server records remain available. */ } },
+    get(key) { try { return localStorage.getItem(storageKey(key)); } catch { return null; } },
+    set(key, value) { try { if (value) localStorage.setItem(storageKey(key), value); else localStorage.removeItem(storageKey(key)); } catch { /* Storage may be disabled. Server records remain available. */ } },
   };
 
   // ------------------------------------------------------------ 工具
@@ -57,7 +58,7 @@
   }
 
   async function api(path, options) {
-    const res = await fetch(path, options);
+    const res = await (window.CloudAccount?.request || fetch)(path, options);
     const text = await res.text();
     let data;
     try { data = JSON.parse(text); } catch (e) { data = { raw: text }; }
@@ -74,14 +75,7 @@
   }
 
   // ------------------------------------------------------------ 启动
-  async function boot() {
-    // 支持用 URL 查询参数直接打开某个视图 / 预置提问（便于演示与自动化截图）
-    //   例：/?view=risk      打开风险实证
-    //       /?q=...&module=M2&ask=1   进入页面后自动提问
-    const params = new URLSearchParams(location.search);
-    const wantView = params.get("view");
-    await StudyUI.init({ notify: toast, switchView, newSession, startLearning, resumeSession });
-
+  async function refreshModels() {
     try {
       const health = await api("/api/health");
       state.health = health;
@@ -104,16 +98,8 @@
     } catch (err) {
       $("#statusDot").className = "dot bad";
       $("#statusText").textContent = "后端未响应：" + err.message;
-      $("#modeNotice").textContent = "本地服务未响应，请重新启动服务后刷新页面。";
+      $("#modeNotice").textContent = "服务未响应，请稍后刷新页面。";
     }
-
-    try {
-      const mods = await api("/api/prompts");
-      state.modules = mods.modules || [];
-      state.methodology = mods.methodology || null;
-      fillModules();
-      renderLibrary();
-    } catch (e) { /* ignore */ }
 
     try {
       const data = await api("/api/models");
@@ -127,6 +113,28 @@
     } catch (e) { /* ignore */ }
 
     if (state.health) renderAbout(state.health);
+  }
+
+  async function boot() {
+    if (window.CloudAccount) await window.CloudAccount.init();
+    // 支持用 URL 查询参数直接打开某个视图 / 预置提问（便于演示与自动化截图）
+    //   例：/?view=risk      打开风险实证
+    //       /?q=...&module=M2&ask=1   进入页面后自动提问
+    const params = new URLSearchParams(location.search);
+    const wantView = params.get("view");
+    await StudyUI.init({ notify: toast, switchView, newSession, startLearning, resumeSession });
+
+    await refreshModels();
+    window.addEventListener("modelsettingschange", refreshModels);
+
+    try {
+      const mods = await api("/api/prompts");
+      state.modules = mods.modules || [];
+      state.methodology = mods.methodology || null;
+      fillModules();
+      renderLibrary();
+    } catch (e) { /* ignore */ }
+
     renderExamples();
     loadSessions();
     loadEvals();
@@ -140,7 +148,7 @@
     if (presetQ) {
       if (params.get("module")) setModule(params.get("module"));
       $("#questionInput").value = presetQ;
-      if (params.get("ask") === "1") send();
+      if (!window.CloudAccount && params.get("ask") === "1") send();
     }
   }
 
@@ -662,7 +670,7 @@
   async function loadReport() {
     $("#reportBox").textContent = "生成中…";
     try {
-      const res = await fetch("/api/report?limit=15");
+      const res = await (window.CloudAccount?.request || fetch)("/api/report?limit=15");
       $("#reportBox").textContent = await res.text();
     } catch (err) {
       $("#reportBox").textContent = "生成失败：" + err.message;
@@ -711,22 +719,22 @@
         <tr><td>风险记录 / 评测批次</td><td>${stats.risk_interactions || 0} / ${stats.eval_runs || 0}</td></tr>
         <tr><td>数据库</td><td class="mono">${esc(stats.db_path || "")}</td></tr>
       </table>
-      <h3 style="margin-top:18px">命令行入口</h3>
+      ${window.CloudAccount ? "" : `<h3 style="margin-top:18px">命令行入口</h3>
       <div class="prompt-box">python -m ai_tutor status              查看运行状态
 python -m ai_tutor chat                交互式答疑（:image 附加图片）
 python -m ai_tutor ask "问题" -i 图.png  单次提问（支持图片）
 python -m ai_tutor web                 启动本界面
 python -m ai_tutor risk run --kind all 执行四类风险实证测试
 python -m ai_tutor export all          导出交付文档与提示词库
-python -m ai_tutor selftest            一键自检（离线、可复现）</div>
+python -m ai_tutor selftest            一键自检（离线、可复现）</div>`}
       <h3 style="margin-top:18px">任务路由表</h3>
       <table><tr><th>任务类型</th><th>当前选用</th><th>优先级</th><th>温度</th><th>依据</th></tr>
       ${state.routes.map((r) => `<tr><td>${esc(r.label)}</td><td class="mono">${esc(r.resolved_model)}</td>
         <td>${esc((r.preferred || []).join(" → "))}</td><td>${r.temperature}</td>
         <td>${esc(r.reason)}</td></tr>`).join("")}</table>
       <p class="hintline" style="margin-top:14px">
-        接入真实答疑：设置提供方环境变量（如 <code>DEEPSEEK_API_KEY</code>），或在本地 <code>config.json</code> 配置密钥，然后重启服务。不要提交含密钥的配置文件。离线模型只提供预设演示，不能可靠回答任意新题。<br>
-        数据与隐私：本产品用于个人本地学习，默认只监听 127.0.0.1；课程、会话、笔记保存在本地 SQLite。真实模型会接收问题、会话上下文、课程背景与图片。导出入口在「笔记与复习」。<br>
+        ${window.CloudAccount ? "接入真实答疑：打开「模型设置」，保存自己的 API Key。学习记录保存在当前账号下，可在「笔记与复习」导出。答疑时，问题、上下文和图片会提交给所选模型提供方。" : `接入真实答疑：设置提供方环境变量（如 <code>DEEPSEEK_API_KEY</code>），或在本地 <code>config.json</code> 配置密钥，然后重启服务。不要提交含密钥的配置文件。离线模型只提供预设演示，不能可靠回答任意新题。<br>
+        数据与隐私：本产品用于个人本地学习，默认只监听 127.0.0.1；课程、会话、笔记保存在本地 SQLite。真实模型会接收问题、会话上下文、课程背景与图片。导出入口在「笔记与复习」。`}<br>
         学习提醒：任务完成率不是掌握程度；格式检查不是事实核验。请以课程教材、独立作答与自测结果核对 AI 讲解。</p>`;
   }
 
@@ -789,6 +797,6 @@ python -m ai_tutor selftest            一键自检（离线、可复现）</div
   }
 
   bind();
-  boot();
+  boot().catch(err => toast(err.message));
   setBusy(false);
 })();

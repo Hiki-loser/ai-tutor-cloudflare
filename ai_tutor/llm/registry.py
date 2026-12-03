@@ -191,7 +191,7 @@ def _build_provider(name: str, cfg: Dict[str, Any]) -> LLMProvider:
     raise KeyError(f"未知的提供方类型: {name}")
 
 
-def get_client(config: Optional[Dict[str, Any]] = None, providers: Optional[List[str]] = None) -> LLMClient:
+def get_client(config: Optional[Dict[str, Any]] = None, providers: Optional[List[str]] = None, *, transport=None) -> LLMClient:
     """按配置构造客户端。providers 可用于只加载子集（如横向对比只加载 3 个）。"""
     config = config or {}
     llm_cfg = config.get("llm", {}) if "llm" in config else config
@@ -203,7 +203,9 @@ def get_client(config: Optional[Dict[str, Any]] = None, providers: Optional[List
         if not cfg:
             continue
         try:
-            built[name] = _build_provider(name, cfg)
+            provider = _build_provider(name, cfg)
+            provider.transport = transport
+            built[name] = provider
         except KeyError:
             continue
     if "mock" not in built:

@@ -54,3 +54,15 @@ deliverables/_tmp/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Cloudflare build output, local database and secrets
+.worker-build/
+.wrangler/
+.dev.vars
+.dev.vars.*
+node_modules/
+
+# Local risk report output
+data/reports/
+data/selftest-question.png
+data/smoke-question.png

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 大学生期末复习 AI 答疑助手</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/cloud.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">AI</div>
+      <div>
+        <h1>大学生期末复习 AI 答疑助手</h1>
+        <p class="sub">把每一次答疑，变成下一次会做。</p>
+      </div>
+    </div>
+  </header>
+  <main class="cloud-signin">
+    <section class="panel">
+      <h2 id="authTitle">登录学习工作区</h2>
+      <p class="hintline">登录后可跨设备继续复习，并使用自己的 API Key 接入模型。</p>
+      <form id="authForm" method="post">
+        <label for="username">用户名</label>
+        <input type="text" id="username" name="username" autocomplete="username"
+               autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9_]{3,32}" maxlength="32" required>
+        <label for="password">密码</label>
+        <input type="password" id="password" name="password" autocomplete="current-password"
+               minlength="12" maxlength="128" required>
+        <p class="hintline" id="registerHint" hidden>用户名使用 3–32 位英文字母、数字或下划线。密码长度至少 12 个字符。</p>
+        <p class="cloud-feedback" id="authError" role="alert"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="authSubmit" disabled>登录</button>
+          <button type="button" id="authSwitch" disabled>创建账号</button>
+        </div>
+      </form>
+      <noscript><p>请开启 JavaScript 后登录。</p></noscript>
+    </section>
+  </main>
+  <script src="/static/signin.js"></script>
+</body>
+</html>

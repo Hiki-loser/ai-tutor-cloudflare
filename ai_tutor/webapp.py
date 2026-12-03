@@ -35,14 +35,14 @@ import os
 import sys
 import threading
 import webbrowser
-from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, urlparse
 
 from . import APP_NAME, TEAM, __version__
 from .service import AgentService, get_service
+from .web_api import get_api, post_api
 
 STATIC_DIR = Path(__file__).resolve().parent / "web"
 
@@ -78,6 +78,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_api(self, result) -> None:
+        body, status, content_type = result
+        if content_type:
+            self._send_text(body, status, content_type)
+        else:
+            self._send_json(body, status)
 
     def _send_file(self, path: Path) -> None:
         if not path.exists() or not path.is_file():
@@ -130,60 +137,12 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path.rstrip("/") or "/"
         query = {k: v[0] for k, v in parse_qs(parsed.query).items()}
         try:
-            if path == "/api/study":
-                self._send_json(self.service.study.snapshot(query.get("today", date.today().isoformat())))
-                return
-            if path == "/api/study/export":
-                self._send_json(self.service.study.export())
-                return
             if path == "/":
                 self._send_file(STATIC_DIR / "index.html")
-                return
-            if path.startswith("/static/"):
+            elif path.startswith("/static/"):
                 self._send_file(STATIC_DIR / path[len("/static/"):])
-                return
-            if path == "/api/health":
-                self._send_json(self.service.health())
-                return
-            if path == "/api/models":
-                self._send_json({"models": self.service.models()})
-                return
-            if path == "/api/routes":
-                self._send_json({"routes": self.service.routes()})
-                return
-            if path == "/api/modules":
-                self._send_json({"modules": self.service.modules(),
-                                 "methodology": self.service.prompt_library()["methodology"]})
-                return
-            if path == "/api/prompts":
-                self._send_json(self.service.prompt_library(module=query.get("module") or None))
-                return
-            if path == "/api/detect":
-                self._send_json(self.service.detect(query.get("q", "")))
-                return
-            if path == "/api/sessions":
-                self._send_json({"sessions": self.service.list_sessions(limit=int(query.get("limit", 50)))})
-                return
-            if path.startswith("/api/session/"):
-                session = self.service.get_session(path.split("/")[-1])
-                if session is None:
-                    self._send_json({"error": "会话不存在"}, 404)
-                else:
-                    self._send_json(session)
-                return
-            if path == "/api/evals":
-                self._send_json({"runs": self.service.eval_runs(kind=query.get("kind") or None,
-                                                                limit=int(query.get("limit", 20)))})
-                return
-            if path == "/api/risk/records":
-                self._send_json({"records": self.service.risk_records(case_id=query.get("case_id") or None,
-                                                                      limit=int(query.get("limit", 100)))})
-                return
-            if path == "/api/report":
-                self._send_text(self.service.report(limit=int(query.get("limit", 10))),
-                                content_type="text/markdown; charset=utf-8")
-                return
-            self._send_json({"error": f"未知路径 {path}"}, 404)
+            else:
+                self._send_api(get_api(self.service, path, query))
         except LookupError as exc:
             self._send_json({"error": str(exc)}, 404)
         except ValueError as exc:
@@ -203,98 +162,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({"error": "请从本应用页面提交请求"}, 403)
                 return
             payload = self._read_body()
-            today = payload.get("today", date.today().isoformat())
-            study = self.service.study
-            if path == "/api/study/course":
-                self._send_json(study.save_course(payload, payload.get("id")))
-                return
-            if path == "/api/study/archive":
-                self._send_json(study.archive_course(payload.get("course_id"), payload.get("archived")))
-                return
-            if path == "/api/study/course/delete":
-                # 删除课程会连带清空它的任务、卡片与自评；必须显式带 confirm=true
-                self._send_json(study.delete_course(payload.get("course_id"),
-                                                    bool(payload.get("confirm"))))
-                return
-            if path == "/api/study/plan":
-                self._send_json(study.plan(payload.get("course_id"), today))
-                return
-            if path == "/api/study/task":
-                self._send_json(study.add_task(payload))
-                return
-            if path == "/api/study/task/update":
-                self._send_json(study.update_task(payload.get("id"), {k: v for k, v in payload.items() if k != "id"}))
-                return
-            if path == "/api/study/task/delete":
-                self._send_json(study.delete_task(payload.get("id")))
-                return
-            if path == "/api/study/note":
-                self._send_json(study.add_note(payload, today))
-                return
-            if path == "/api/study/note/update":
-                self._send_json(study.edit_note(payload.get("id"), payload))
-                return
-            if path == "/api/study/note/delete":
-                self._send_json(study.delete_note(payload.get("id")))
-                return
-            if path == "/api/study/review":
-                self._send_json(study.review(payload.get("note_id"), payload.get("rating"), today))
-                return
-            if path == "/api/ask":
-                question = str(payload.get("question", "")).strip()
-                images = payload.get("images") or payload.get("image") or None
-                if isinstance(images, str):
-                    images = [images] if images else None
-                if not question and not images:
-                    self._send_json({"error": "question 与 images 不能同时为空"}, 400)
-                    return
-                result = self.service.ask(
-                    question,
-                    module=payload.get("module", "auto"),
-                    model=payload.get("model") or None,
-                    session_id=payload.get("session_id") or None,
-                    use_router=bool(payload.get("use_router")),
-                    temperature=payload.get("temperature"),
-                    images=images,
-                    subject=payload.get("subject", ""),
-                    course_id=payload.get("course_id") or None,
-                    days=int(payload.get("days", 5) or 5),
-                    student_answer=payload.get("student_answer", ""),
-                    answers=payload.get("answers", ""),
-                    stage=payload.get("stage", "auto"),
-                    level=payload.get("level", "零基础"),
-                    student_reply=payload.get("student_reply", ""),
-                    scenario=payload.get("scenario", ""),
-                    round_index=int(payload.get("round_index", 0) or 0),
-                )
-                self._send_json(result)
-                return
-            if path == "/api/ablate":
-                # 评测层接口：提示词消融对照（前端不暴露入口）
-                question = str(payload.get("question", "")).strip()
-                if not question:
-                    self._send_json({"error": "question 不能为空"}, 400)
-                    return
-                self._send_json(self.service.compare(
-                    question, module=payload.get("module", "auto"),
-                    model=payload.get("model") or None,
-                    use_router=bool(payload.get("use_router"))))
-                return
-            if path == "/api/risk":
-                result = self.service.run_risk(
-                    kind=payload.get("kind", "pair"),
-                    model=payload.get("model") or None,
-                    rounds=int(payload.get("rounds", 3) or 3),
-                    models=payload.get("models") or None,
-                )
-                self._send_json(result)
-                return
-            if path == "/api/session":
-                self._send_json(self.service.create_session(
-                    title=payload.get("title", ""), subject=payload.get("subject", ""),
-                    module=payload.get("module", "")))
-                return
-            self._send_json({"error": f"未知路径 {path}"}, 404)
+            self._send_api(post_api(self.service, path, payload))
         except LookupError as exc:
             self._send_json({"error": str(exc)}, 404)
         except ValueError as exc:
