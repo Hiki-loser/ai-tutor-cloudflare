@@ -37,6 +37,8 @@ npx wrangler deploy --config wrangler.production.jsonc --secrets-file /path/to/w
 
 部署后清理临时文件，并在密码管理器中保存密钥。后续发布可运行 `npm run deploy -- --config wrangler.production.jsonc`。账号和登录会话保存在 D1。独立的 SQLite Durable Object 负责发信和验证码校验，每个账号的学习数据和加密模型密钥保存在各自的 Durable Object。
 
+如果使用了自定义域名，可将 `wrangler.login.jsonc` 复制为 `wrangler.login.production.jsonc`，绑定主 Worker 的 `LoginService`，并添加该域名下 `/api/auth/*` 的 Workers Route。主 Worker 部署后，运行 `npx wrangler deploy --config wrangler.login.production.jsonc` 上线轻量登录入口。
+
 验证码有效期为 10 分钟。每个验证码最多尝试 5 次，同一邮箱至少间隔 60 秒才能重发。每个邮箱每天最多 5 封，全站每天最多 30 封，按北京时间零点重置。
 
 本地调试可运行 `npx wrangler d1 migrations apply ACCOUNTS --local` 和 `npm run dev`。本地密钥放在已被 Git 忽略的 `.dev.vars`。需要实测发信时，在本地设置发信地址和 Resend 测试凭据。

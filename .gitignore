@@ -69,3 +69,4 @@ data/smoke-question.png
 
 # Production config is tracked only in the private deployment repository.
 /wrangler.production.jsonc
+/wrangler.login.production.jsonc
