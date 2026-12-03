@@ -196,7 +196,7 @@ window.StudyUI = (() => {
   }
   function mode(health) {
     const real = (health.usable_models || []).filter(n => n !== "mock");
-    $("#modeNotice").innerHTML = real.length ? `<strong>模型已就绪</strong> · 答疑可能产生模型服务费用。课程、计划和复习记录保存在${window.CloudAccount ? "你的账号下" : "本机"}；发送的问题与图片会提交给所选模型服务。` : `<strong>当前为离线演示</strong> · 课程管理和复习记录可正常使用；答疑为预设示例，不能可靠回答任意新题，也不能识别图片。${window.CloudAccount ? "在「模型设置」保存 API Key 后即可启用。" : "配置 API Key 后重启服务启用真实答疑。"}<button id="modeHelp">查看接入说明</button>`;
+    $("#modeNotice").innerHTML = real.length ? `<strong>${window.CloudAccount ? "API Key 已保存" : "模型已就绪"}</strong> · 答疑可能产生模型服务费用。课程、计划和复习记录保存在${window.CloudAccount ? "你的账号下" : "本机"}；发送的问题与图片会提交给所选模型服务。` : `<strong>当前为离线演示</strong> · 课程管理和复习记录可正常使用；答疑为预设示例，不能可靠回答任意新题，也不能识别图片。${window.CloudAccount ? "在「模型设置」保存 API Key 后即可启用。" : "配置 API Key 后重启服务启用真实答疑。"}<button id="modeHelp">查看接入说明</button>`;
     if($("#modeHelp")) $("#modeHelp").onclick = () => window.CloudAccount ? window.CloudAccount.openModels() : bridge.switchView("about");
   }
   return {init, refresh, bindResult, mode, courseId:() => $("#chatCourse").value || null};

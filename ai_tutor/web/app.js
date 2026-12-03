@@ -85,7 +85,7 @@
       const sim = !usable.length;
       $("#statusText").innerHTML = sim
         ? '离线演示 · 预设回答'
-        : '已连接 · 可用模型：' + esc(usable.join("、"));
+        : (window.CloudAccount ? "已配置模型 · " : "已连接 · 可用模型：") + esc(usable.join("、"));
       if (health.image) state.imageCfg = Object.assign(state.imageCfg, health.image);
       state.visionModel = health.vision_model || null;
       $("#visionHint").textContent = state.visionModel
