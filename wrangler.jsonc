@@ -5,6 +5,7 @@
   "compatibility_flags": ["python_workers", "disable_python_external_sdk"],
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [{"pattern": "ai-tutor.91786767.xyz", "custom_domain": true}],
   "assets": {
     "directory": "ai_tutor/web",
     "binding": "ASSETS",

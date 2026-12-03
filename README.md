@@ -4,7 +4,7 @@
 
 ## Cloudflare 云端版
 
-[打开 AI 答疑助手](https://ai-tutor-cloudflare.3273128061.workers.dev)
+[打开 AI 答疑助手](https://ai-tutor.91786767.xyz)
 
 注册后打开顶栏的「模型设置」，选择模型提供方，填入模型名称和自己的 API Key。无密钥时仍可管理课程、任务和复习卡片，也可试用预设答疑。
 
@@ -22,7 +22,7 @@ npx wrangler login
 npx wrangler d1 create ai-tutor-cloudflare-accounts
 ```
 
-把创建结果中的 D1 ID 写入 `wrangler.jsonc` 的 `d1_databases[0].database_id`。
+把创建结果中的 D1 ID 写入 `wrangler.jsonc` 的 `d1_databases[0].database_id`。将 `routes` 中的域名替换为你在 Cloudflare 上管理的域名。如果使用 Wrangler 提供的 `workers.dev` 地址，可以删除这一项。
 
 ```sh
 npx wrangler d1 migrations apply ACCOUNTS --remote
